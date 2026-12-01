@@ -2,14 +2,16 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ec">
 <title>Vivienda A · Planta 1ª · Edificio Évora — Modelo 3D</title>
 <style>
   :root { --ink:#3d3125; --muted:#7a6a58; --line:#d9cfc2; --bg:#f4f1ec; --accent:#6b4e31; }
   * { box-sizing:border-box; }
   html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color:var(--ink); }
   #app { position:fixed; inset:0; }
-  #panel { position:fixed; top:16px; left:16px; width:300px; max-height:calc(100% - 32px); overflow:auto;
+  html,body { overscroll-behavior:none; }
+  #panel { position:fixed; z-index:5; top:16px; left:16px; width:300px; max-height:calc(100% - 32px); overflow:auto;
            background:rgba(255,255,255,0.94); border:1px solid var(--line); border-radius:10px; padding:16px 18px;
            box-shadow:0 6px 24px rgba(60,40,20,0.10); font-size:13px; }
   #panel h1 { font-size:16px; margin:0 0 2px; letter-spacing:0.02em; }
@@ -49,6 +51,64 @@
                 text-shadow:0 4px 30px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.4); font-family:Georgia, 'Times New Roman', serif; }
   #styleTitle.show { opacity:1; }
   #toggle { position:fixed; top:16px; left:16px; display:none; }
+  button.on { background:#c2410c; color:#fff; border-color:#c2410c; }
+  #measure { position:fixed; top:66px; left:50%; transform:translateX(-50%); display:none; z-index:6; max-width:calc(100% - 24px);
+             background:rgba(255,255,255,0.95); border:1px solid var(--line); border-radius:12px; padding:6px 8px 6px 14px; transition:top 0.2s;
+             box-shadow:0 4px 18px rgba(60,40,20,0.14); font-size:13px; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center; }
+  #measure .val { font-size:20px; font-weight:700; color:#c2410c; font-variant-numeric:tabular-nums; min-width:76px; text-align:right; }
+  #measure .det { color:var(--muted); font-size:12px; line-height:1.35; }
+  #measure button { padding:6px 10px; }
+  .mlab { position:fixed; left:0; top:0; transform:translate(-50%,-50%); background:#c2410c; color:#fff; font-size:13px; font-weight:700;
+          padding:3px 8px; border-radius:6px; white-space:nowrap; z-index:4; box-shadow:0 1px 4px rgba(0,0,0,0.3); font-variant-numeric:tabular-nums;
+          cursor:pointer; user-select:none; border:1.5px solid #fff; }
+  .mlab.pre { background:rgba(194,65,12,0.82); pointer-events:none; }
+  .mlab:hover:not(.pre) { background:#9a3412; }
+  button { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  .mob { display:none; }
+  #hud .esc { font-style:normal; }
+  #measure.imm { top:112px; }
+  #mbar { display:none; }
+  #joy { display:none; position:fixed; left:calc(22px + env(safe-area-inset-left)); bottom:calc(26px + env(safe-area-inset-bottom)); width:124px; height:124px; border-radius:50%;
+         background:rgba(255,255,255,0.22); border:2px solid rgba(255,255,255,0.7); box-shadow:0 2px 12px rgba(0,0,0,0.25); z-index:5; touch-action:none; }
+  #joyKnob { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; background:rgba(255,255,255,0.92);
+             box-shadow:0 2px 8px rgba(0,0,0,0.3); pointer-events:none; }
+  body.touch.walk #joy { display:block; }
+  #pClose { position:absolute; top:10px; right:10px; }
+  @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+    .mob { display:inline; } button.mob { display:inline-block; }
+    #toggle, #vHide, #fps { display:none !important; }
+    #styles { top:calc(8px + env(safe-area-inset-top)); width:min(460px, calc(100% - 16px)); justify-content:stretch; padding:3px; }
+    #hud .esc { display:none; }
+    #styles button { flex:1; padding:8px 4px; font-size:12.5px; }
+    #styles .lg { display:none; } #styles .cp { display:inline-block; } #styles .cp::first-letter { text-transform:uppercase; }
+    #panel { top:auto; left:0; right:0; bottom:calc(58px + env(safe-area-inset-bottom)); width:auto; max-height:min(62vh, calc(100% - 120px));
+             border-radius:14px 14px 0 0; border-bottom:none; padding:14px 16px 16px; box-shadow:0 -6px 24px rgba(60,40,20,0.16); }
+    #panel h1 { padding-right:70px; }
+    body.imm #panel { display:none !important; }
+    #mbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:6; padding:4px 4px calc(4px + env(safe-area-inset-bottom));
+            background:rgba(255,255,255,0.96); border-top:1px solid var(--line); box-shadow:0 -2px 12px rgba(60,40,20,0.08); }
+    body.imm #mbar { display:none; }
+    #mbar button { flex:1; border:none; background:transparent; padding:5px 0 3px; font-size:10.5px; font-weight:600; color:var(--ink);
+                   display:flex; flex-direction:column; align-items:center; gap:2px; border-radius:8px; min-width:0; }
+    #mbar button.on { background:#c2410c; color:#fff; }
+    #mbar svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    #mTour svg path { fill:currentColor; stroke:none; }
+    #measure { top:calc(56px + env(safe-area-inset-top)); left:8px; right:8px; transform:none; max-width:none; padding:6px 8px; gap:6px; }
+    #measure.imm { top:calc(100px + env(safe-area-inset-top)); }
+    #measure .val { font-size:18px; min-width:0; } #measure .det { font-size:11.5px; }
+    #measure button { padding:6px 8px; font-size:12px; }
+    #hud { top:calc(56px + env(safe-area-inset-top)); right:8px; }
+    #hudHint { display:none; }
+    #caption { bottom:calc(170px + env(safe-area-inset-bottom)); min-width:0; }
+    body.tour #caption { bottom:calc(30px + env(safe-area-inset-bottom)); }
+    #capText { font-size:18px; padding:7px 16px; }
+    #capBar { width:170px; }
+    #lockHint { font-size:13px; text-align:center; }
+    .mlab { font-size:12px; }
+  }
+  #xhair { position:fixed; left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; display:none; pointer-events:none; z-index:4; }
+  #xhair:before, #xhair:after { content:''; position:absolute; background:#fff; box-shadow:0 0 2px rgba(0,0,0,0.8); }
+  #xhair:before { left:10px; top:0; width:2px; height:22px; } #xhair:after { top:10px; left:0; height:2px; width:22px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -61,12 +121,26 @@
 <div id="app"></div>
 <button id="toggle">Mostrar panel</button>
 <div id="fps"></div>
-<div id="styles"><button data-s="nordic" class="on">Estilo nórdico</button><button data-s="japandi">Estilo japandi</button><button data-s="contemp">Estilo contemporáneo</button></div>
+<div id="styles"><button data-s="nordic" class="on"><span class="lg">Estilo </span><span class="cp">nórdico</span></button><button data-s="japandi"><span class="lg">Estilo </span><span class="cp">japandi</span></button><button data-s="contemp"><span class="lg">Estilo </span><span class="cp">contemporáneo</span></button></div>
 <div id="styleTitle"></div>
-<div id="hud"><span id="hudHint"></span><button id="bExit">Salir (Esc)</button></div>
+<div id="hud"><span id="hudHint"></span><button id="bExit">Salir<i class="esc"> (Esc)</i></button></div>
+<div id="measure"><span class="val" id="mVal">—</span><span class="det" id="mDet">Pulsa el primer punto</span>
+  <button id="mOrtho" title="Fuerza la medida en la dirección de los muros o en vertical (también con Mayús)">Ortogonal</button>
+  <button id="mUndo">Deshacer</button><button id="mClear">Borrar todo</button><button id="mEnd" class="hl">Terminar</button></div>
+<div id="xhair"></div>
+<div id="mbar">
+  <button id="mTop"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h9M13 4v16"/></svg>Planta</button>
+  <button id="mIso"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>3D</button>
+  <button id="mWalk"><svg viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="2"/><path d="M10 21l2.5-6.5L15 17v4M9.5 12l1.5-4.5 3 1 2 3.5M11 7.5L7.5 10"/></svg>Recorrer</button>
+  <button id="mTour"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Visita</button>
+  <button id="mMeas"><svg viewBox="0 0 24 24"><path d="M3 15l12-12 6 6-12 12zM7 11l2 2M10 8l2 2M13 5l2 2"/></svg>Medir</button>
+  <button id="mMore"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Más</button>
+</div>
+<div id="joy"><div id="joyKnob"></div></div>
 <div id="lockHint">Haz clic para mirar con el ratón</div>
 <div id="caption"><div id="capText"></div><div id="capBar"><i></i></div></div>
 <div id="panel">
+  <button id="pClose" class="mob">Cerrar</button>
   <h1>VIVIENDA A · PLANTA 1ª</h1>
   <p class="sub">Edificio Évora · Avda. Portugal 16, Lorca<br>Modelo a escala 1:1 desde plano 1:100 · altura libre 2,60 m<br>Pavimento: porcelánico PIETRA 3.0 Bone 60×120 (interior, patios y terraza)</p>
   <table id="rooms"><thead><tr><th>Estancia</th><th class="n">Plano</th><th class="n">Modelo</th></tr></thead><tbody></tbody></table>
@@ -76,6 +150,7 @@
     <button id="vInt">Interior del salón</button>
     <button id="bWalk" class="hl">Recorrer</button>
     <button id="bTour" class="hl">Visita guiada</button>
+    <button id="bMeas" title="Tecla M">Medir</button>
     <button id="vHide">Ocultar panel</button>
   </div>
   <label class="tg"><input type="checkbox" id="cFurn" checked> Mobiliario</label>
@@ -87,9 +162,11 @@
   <table id="check"><thead><tr><th>Estancia</th><th class="n">Mín. entre muebles</th><th class="n"></th></tr></thead><tbody></tbody></table>
   <p id="checkNote" class="sub" style="margin:0"></p>
   <div class="help">
+    <span class="mob"><b>Móvil:</b> un dedo para girar · dos dedos para acercar y desplazar. <b>Recorrer:</b> joystick para moverse (al fondo, más rápido) y arrastrar con el dedo para mirar. <b>Medir:</b> toca dos puntos.<br></span>
     <b>Ratón:</b> botón izquierdo para girar · rueda para acercar/alejar · botón derecho para desplazar.<br>
     <b>Estilos:</b> botones superiores (o teclas 1, 2, 3); cambian acabados, formas, mobiliario e iluminación con una transición de 1,8 s, sin alterar la distribución ni las holguras.<br>
     <b>Recorrer:</b> flechas para avanzar, retroceder y desplazarse a los lados (Mayús para ir más rápido), ratón para mirar; las paredes, ventanas y muebles no se atraviesan. <b>Visita guiada:</b> 30 s por todas las estancias. Esc para salir.<br>
+    <b>Medir:</b> botón «Medir» o tecla M; pulsa dos puntos sobre suelo, paredes o muebles. El cursor se ajusta a las esquinas de los muros y a los extremos de otras cotas; «Ortogonal» (o Mayús) fuerza la medida en la dirección de los muros o en vertical. En «Recorrer» se mide con la mira central. Pulsa una cota para borrarla; Esc cancela el punto en curso.<br>
     Puertas interiores y balconeras: hueco de 2,10 m de altura con dintel hasta 2,60 m. Superficie útil del modelo calculada a partir de la geometría (descontados pilares y tabique del salón).<br>
     <b>Circulación:</b> separación mínima de 0,90 m entre conjuntos de mobiliario distintos (cama + mesillas, mesa + sillas, sofá + mesa de centro, isla + taburetes y cocina se consideran conjuntos). Delante de cada puerta y ventana se reserva una franja libre de 0,90 m o el barrido de la hoja, si es mayor. Los muebles colgados a partir de 1,40 m (baldas, armarios altos de cocina) no ocupan suelo.
   </div>
@@ -101,10 +178,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 
 // Tamaño de la ventana protegido: algunos visores abren la página con 0 px de ancho o alto durante un instante
 const vw = () => Math.max(1, window['inner' + 'Width'] || document.documentElement.clientWidth || 1);
 const vhh = () => Math.max(1, window['inner' + 'Height'] || document.documentElement.clientHeight || 1);
+// Móvil: misma condición que la hoja de estilos; pantalla táctil para el joystick
+const MOBQ = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)');
+const isMob = () => MOBQ.matches;
+const hasTouch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+if (hasTouch) document.body.classList.add('touch');
+// En vertical se abre el campo de visión para no perder anchura de encuadre (mínimo 50° en horizontal)
+const fitFov = f => { const a = vw() / vhh(); if (a >= 1) return f; const need = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(50) / 2) / a) * 180 / Math.PI; return Math.min(90, Math.max(f, need)); };
 
 // ---------- Escala y sistema de coordenadas ----------
 // Plano a 1:100: 1 pt PDF = 0,3528 mm en papel = 0,03528 m reales
@@ -1112,7 +1199,7 @@ let needs = 4; const invalidate = (n = 2) => { needs = Math.max(needs, n); };
 const refreshShadows = () => { renderer.shadowMap.needsUpdate = true; invalidate(); };
 controls.addEventListener('change', () => invalidate());
 // Desplaza el encuadre para que el modelo quede centrado en la zona libre del panel
-function panelOffset() { return (panel.style.display !== 'none' && vw() > 800) ? panel.offsetWidth + 24 : 0; }
+function panelOffset() { return (!isMob() && panel.style.display !== 'none' && vw() > 800) ? panel.offsetWidth + 24 : 0; }
 function applyOffset() {
   const off = panelOffset();
   camera.aspect = vw() / vhh();
@@ -1122,14 +1209,20 @@ function applyOffset() {
 function viewPose(kind) {
   if (kind === 'interior') {                         // interior del salón: desde la cocina mirando al estar y al ventanal
     const [px, pz] = P(506, 378), [tx, tz] = P(706, 352);
-    return { pos: new THREE.Vector3(px, 1.60, pz), tgt: new THREE.Vector3(tx, 0.85, tz), fov: 60 };
+    return { pos: new THREE.Vector3(px, 1.60, pz), tgt: new THREE.Vector3(tx, 0.85, tz), fov: fitFov(60) };
   }
-  camera.fov = 35;
-  const vh = THREE.MathUtils.degToRad(17.5);
+  const portrait = vw() < vhh(), fov0 = portrait ? 45 : 35;
+  camera.fov = fov0;
+  const vh = THREE.MathUtils.degToRad(fov0 / 2);
+  // en móvil se descuentan las barras superior e inferior; en vertical el eje largo del edificio se gira a lo alto de la pantalla
+  const usable = isMob() ? Math.max(0.5, (vhh() - 130) / vhh()) : 1;
   const hh = Math.atan(Math.tan(vh) * (vw() - panelOffset()) / vhh());
-  const dist = Math.max((28.5 / 2) / Math.tan(hh), (10 / 2) / Math.tan(vh)) * 1.08;
-  const pos = kind === 'top' ? new THREE.Vector3(0, dist, 0.01) : new THREE.Vector3(-dist * 0.12, dist * 0.78, dist * 0.62);
-  return { pos, tgt: new THREE.Vector3(0, 0, 0), fov: 35 };
+  const [L, W] = portrait ? [10, 28.5] : [28.5, 10];
+  const dist = Math.max((L / 2) / Math.tan(hh), (W / 2) / (Math.tan(vh) * usable)) * 1.08;
+  let pos;
+  if (kind === 'top') pos = portrait ? new THREE.Vector3(0.01, dist, 0) : new THREE.Vector3(0, dist, 0.01);
+  else pos = portrait ? new THREE.Vector3(dist * 0.42, dist * 0.6, dist * 0.09) : new THREE.Vector3(-dist * 0.12, dist * 0.78, dist * 0.62);
+  return { pos, tgt: new THREE.Vector3(0, 0, 0), fov: fov0 };
 }
 let tween = null;
 function setView(kind, dur = 0) {
@@ -1232,20 +1325,22 @@ function setCaption(txt) {
   capText.style.opacity = 0;
   setTimeout(() => { capText.textContent = txt; capText.style.opacity = txt ? 1 : 0; }, 220);
 }
+let immFov = 60;
 function enterImmersive(fov) {
   if (mode !== 'orbit') leaveImmersive(false);
   tween = null; controls.enabled = false;
-  panelWasOpen = panel.style.display !== 'none';
-  panel.style.display = 'none'; tgl.style.display = 'none';
-  camera.clearViewOffset(); camera.fov = fov; camera.near = 0.05; camera.aspect = vw() / vhh(); camera.updateProjectionMatrix();
+  panelWasOpen = !isMob() && panel.style.display !== 'none';
+  panel.style.display = 'none'; tgl.style.display = 'none'; document.body.classList.add('imm'); immFov = fov;
+  camera.clearViewOffset(); camera.fov = fitFov(fov); camera.near = 0.05; camera.aspect = vw() / vhh(); camera.updateProjectionMatrix();
   camera.rotation.order = 'YXZ'; hud.style.display = 'flex'; caption.style.display = 'block'; lastCap = null; invalidate();
 }
 function leaveImmersive(toOrbit = true) {
-  mode = 'orbit'; dragging = false;
+  mode = 'orbit'; dragging = false; joyReset(); lookId = null;
+  document.body.classList.remove('imm', 'walk', 'tour'); mMore.classList.remove('on');
   if (document.pointerLockElement) document.exitPointerLock();
   hud.style.display = 'none'; lockHint.style.display = 'none'; caption.style.display = 'none'; capBar.style.display = 'none';
   camera.near = 0.1; camera.rotation.order = 'XYZ';
-  if (panelWasOpen) { panel.style.display = 'block'; } else tgl.style.display = 'block';
+  if (panelWasOpen) { panel.style.display = 'block'; } else if (!isMob()) tgl.style.display = 'block';
   for (const k in keys) keys[k] = false;
   if (toOrbit) { const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); controls.target.copy(camera.position).addScaledVector(fwd, 2); setView('iso', 1800); }
 }
@@ -1256,14 +1351,19 @@ function startWalk() {
   enterImmersive(70); mode = 'walk';
   const [x, z] = P(615, 326), [lx, lz] = P(680, 372);              // recién entrado por la puerta principal
   camera.position.set(x, EYE, z); yaw = Math.atan2(-(lx - x), -(lz - z)); pitch = -0.06; applyLook();
+  document.body.classList.add('walk');
   hudHint.textContent = 'Flechas: moverse · Mayús: más rápido · Ratón: mirar';
-  lockHint.style.display = 'block'; setCaption(roomAt(x, z) || '');
+  if (lastPtr === 'mouse' || !hasTouch) { lockHint.textContent = 'Haz clic para mirar con el ratón'; lockHint.style.display = 'block'; }
+  else { lockHint.textContent = 'Joystick: moverse · Arrastra el dedo: mirar'; lockHint.style.display = 'block'; setTimeout(() => { if (mode === 'walk' && !document.pointerLockElement) lockHint.style.display = 'none'; }, 3500); }
+  setCaption(roomAt(x, z) || '');
 }
 function updateWalk(dt) {
-  const f = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
-  const s = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+  let f = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
+  let s = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+  let mag = 1, run = keys.ShiftLeft || keys.ShiftRight;
+  if (joy.id !== null) { const m = Math.hypot(joy.x, joy.y); if (m > 0.12) { f = -joy.y; s = joy.x; mag = Math.min(1, m); run = m > 0.92; } }
   if (!f && !s) return;
-  const sp = (keys.ShiftLeft || keys.ShiftRight ? 2.6 : 1.3) * Math.min(dt, 0.05);
+  const sp = (run ? 2.4 : 1.3) * mag * Math.min(dt, 0.05);
   let dx = -Math.sin(yaw) * f + Math.cos(yaw) * s, dz = -Math.cos(yaw) * f - Math.sin(yaw) * s;
   const l = Math.hypot(dx, dz); dx *= sp / l; dz *= sp / l;
   const n = Math.ceil(sp / 0.03);
@@ -1279,7 +1379,7 @@ function updateWalk(dt) {
 }
 const cv = renderer.domElement;
 cv.addEventListener('mousedown', () => {
-  if (mode !== 'walk') return;
+  if (mode !== 'walk' || lastPtr !== 'mouse') return;
   dragging = true;
   if (!document.pointerLockElement && cv.requestPointerLock) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 });
@@ -1288,6 +1388,32 @@ addEventListener('mousemove', e => {
   if (mode !== 'walk' || !(document.pointerLockElement === cv || dragging)) return;
   yaw -= e.movementX * 0.0022; pitch = Math.max(-1.25, Math.min(1.25, pitch - e.movementY * 0.0022)); applyLook();
 });
+// Táctil: arrastrar sobre la vista para mirar; joystick para desplazarse
+let lastPtr = 'mouse', lookId = null, lookX = 0, lookY = 0;
+addEventListener('pointerdown', e => { lastPtr = e.pointerType; }, true);
+cv.addEventListener('pointerdown', e => {
+  if (mode === 'walk' && e.pointerType !== 'mouse' && lookId === null) { lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; lockHint.style.display = 'none'; }
+}, true);
+addEventListener('pointermove', e => {
+  if (e.pointerId !== lookId || mode !== 'walk') return;
+  yaw += (e.clientX - lookX) * 0.0055; pitch = Math.max(-1.25, Math.min(1.25, pitch + (e.clientY - lookY) * 0.0055));
+  lookX = e.clientX; lookY = e.clientY; applyLook();
+});
+const endLook = e => { if (e.pointerId === lookId) lookId = null; };
+addEventListener('pointerup', endLook); addEventListener('pointercancel', endLook);
+const joyEl = document.getElementById('joy'), joyKnob = document.getElementById('joyKnob');
+const joy = { id: null, x: 0, y: 0 };
+function joyMove(e) {
+  const r = joyEl.getBoundingClientRect(), R = r.width / 2 - 14;
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const l = Math.hypot(dx, dy);
+  if (l > R) { dx *= R / l; dy *= R / l; }
+  joy.x = dx / R; joy.y = dy / R; joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+function joyReset() { joy.id = null; joy.x = joy.y = 0; joyKnob.style.transform = ''; }
+joyEl.addEventListener('pointerdown', e => { e.preventDefault(); joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); lockHint.style.display = 'none'; });
+joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
+joyEl.addEventListener('pointerup', e => { if (e.pointerId === joy.id) joyReset(); });
+joyEl.addEventListener('pointercancel', e => { if (e.pointerId === joy.id) joyReset(); });
 document.addEventListener('pointerlockchange', () => { lockHint.style.display = (mode === 'walk' && document.pointerLockElement !== cv) ? 'block' : 'none'; });
 addEventListener('keydown', e => {
   if (e.code === 'Escape' && mode !== 'orbit' && !document.pointerLockElement) { leaveImmersive(); return; }
@@ -1332,7 +1458,7 @@ const ARC = (() => { const n = 1500, a = [0]; let prev = tourPos.getPoint(0); fo
 function uAtFraction(f) { const s = f * ARC[ARC.length - 1]; let lo = 0, hi = ARC.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ARC[m] < s) lo = m; else hi = m; } return (lo + (s - ARC[lo]) / Math.max(1e-9, ARC[hi] - ARC[lo])) / (ARC.length - 1); }
 const TOUR_MS = 30000; let tourT0 = 0, tourEnd = 0;
 function startTour() {
-  enterImmersive(66); mode = 'tour'; tourT0 = performance.now(); tourEnd = 0;
+  enterImmersive(66); mode = 'tour'; document.body.classList.add('tour'); tourT0 = performance.now(); tourEnd = 0;
   hudHint.textContent = 'Visita guiada · 30 s'; capBar.style.display = 'block';
 }
 function updateTour(now) {
@@ -1434,7 +1560,236 @@ function updateStyle(now) {
 document.querySelectorAll('#styles button').forEach(b => b.onclick = () => setStyle(b.dataset.s));
 addEventListener('keydown', e => { if (mode === 'orbit' && ['1', '2', '3'].includes(e.key)) setStyle(['nordic', 'japandi', 'contemp'][+e.key - 1]); });
 
-addEventListener('resize', () => { renderer.setSize(vw(), vhh()); if (mode === 'orbit') applyOffset(); else { camera.aspect = vw() / vhh(); camera.updateProjectionMatrix(); invalidate(); } });
+
+// ---------- Herramienta de medición ----------
+// Dos pulsaciones sobre cualquier superficie visible (suelo, muros, carpinterías, mobiliario). Ajuste a esquinas de muros y a extremos de cotas
+// existentes; modo ortogonal según las direcciones principales de los muros del plano o la vertical.
+const meas = { on: false, ortho: false, shift: false, a: null, hover: null, snapped: false, list: [], pending: null };
+const measGroup = new THREE.Group(); measGroup.renderOrder = 30; scene.add(measGroup);
+const MCOL = 0xc2410c;
+const mUnder = new LineMaterial({ color: 0xffffff, linewidth: 6, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+const mOver = new LineMaterial({ color: MCOL, linewidth: 2.6, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+const mPre = new LineMaterial({ color: MCOL, linewidth: 2.2, depthTest: false, depthWrite: false, transparent: true, opacity: 0.7, toneMapped: false });
+const dotGeo = new THREE.SphereGeometry(1, 16, 12);
+const dotWhite = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+const dotCol = new THREE.MeshBasicMaterial({ color: MCOL, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+const dotSnap = new THREE.MeshBasicMaterial({ color: 0x2f7d3a, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+const fmtM = v => v.toFixed(2).replace('.', ',') + ' m';
+function mkLine(mat, ro) {
+  const g = new LineGeometry(); g.setPositions([0, 0, 0, 0, 0, 0.001]);
+  const l = new Line2(g, mat); l.frustumCulled = false; l.renderOrder = ro; measGroup.add(l); return l;
+}
+function setLine(l, a, b) {
+  const arr = l.geometry.attributes.instanceStart.data;
+  arr.array.set([a.x, a.y, a.z, b.x, b.y, b.z]); arr.needsUpdate = true;
+}
+function mkDot(mat = dotCol) {
+  const g = new THREE.Group(), w = new THREE.Mesh(dotGeo, dotWhite), c = new THREE.Mesh(dotGeo, mat);
+  w.renderOrder = 33; c.renderOrder = 34; c.scale.setScalar(0.62); g.add(w, c); g.userData.core = c; measGroup.add(g); return g;
+}
+function mkLabel(pre) {
+  const d = document.createElement('div'); d.className = 'mlab' + (pre ? ' pre' : ''); d.style.display = 'none';
+  if (!pre) d.title = 'Pulsa para borrar esta cota';
+  document.body.appendChild(d); return d;
+}
+// Direcciones principales de los muros (ángulo módulo 90°), ponderadas por longitud
+const MAIN_DIRS = (() => {
+  const hist = new Float32Array(90);
+  for (const poly of WALL_M) for (let i = 0; i < poly.length; i++) {
+    const [x0, z0] = poly[i], [x1, z1] = poly[(i + 1) % poly.length], L = Math.hypot(x1 - x0, z1 - z0);
+    if (L < 0.6) continue;
+    let a = Math.atan2(z1 - z0, x1 - x0) * 180 / Math.PI; a = ((a % 90) + 90) % 90; hist[Math.round(a) % 90] += L;
+  }
+  const peaks = [];
+  for (let k = 0; k < 3; k++) {
+    let best = -1, bi = 0; for (let i = 0; i < 90; i++) if (hist[i] > best && peaks.every(p => Math.min(Math.abs(p - i), 90 - Math.abs(p - i)) > 6)) { best = hist[i]; bi = i; }
+    if (best <= 0 || (peaks.length && best < 0.08 * hist[peaks[0]])) break; peaks.push(bi);
+  }
+  const dirs = [new THREE.Vector3(0, 1, 0)];
+  peaks.forEach(d => { const r = d * Math.PI / 180; dirs.push(new THREE.Vector3(Math.cos(r), 0, Math.sin(r)), new THREE.Vector3(-Math.sin(r), 0, Math.cos(r))); });
+  return dirs;
+})();
+const WALL_PTS = WALL_M.flat();
+const ray = new THREE.Raycaster();
+const visibleChain = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+function measTargets() {
+  const t = [groups.base];
+  if (groups.common.visible) t.push(groups.common);
+  if (furnRoot.visible) t.push(SETS[curStyle].group);
+  return t;
+}
+function pickAt(ndc) {
+  ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects(measTargets(), true);
+  for (const h of hits) {
+    const o = h.object; if (!o.isMesh) continue;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (m.colorWrite === false || (m.transparent && m.opacity < 0.6)) continue;
+    if (!visibleChain(o)) continue;
+    return h.point.clone();
+  }
+  return null;
+}
+const _v = new THREE.Vector3();
+function toPx(p) { _v.copy(p).project(camera); return _v.z > 1 ? null : [(_v.x + 1) / 2 * vw(), (1 - _v.y) / 2 * vhh()]; }
+function snapPoint(p, sx, sy, touch) {
+  const lim = touch ? 26 : 14; let best = null, bd = lim;
+  const test = q => { const s = toPx(q); if (!s) return; const d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd) { bd = d; best = q; } };
+  meas.list.forEach(m => { test(m.a); test(m.b); }); if (meas.a) test(meas.a);
+  const y = THREE.MathUtils.clamp(p.y, 0, H);
+  for (const [x, z] of WALL_PTS) if (Math.abs(x - p.x) < 0.6 && Math.abs(z - p.z) < 0.6) test(new THREE.Vector3(x, y, z));
+  return best ? [best.clone(), true] : [p, false];
+}
+function constrain(a, b) {
+  if (!(meas.ortho || meas.shift)) return b;
+  const d = b.clone().sub(a); let ax = MAIN_DIRS[0], bv = -1;
+  for (const u of MAIN_DIRS) { const k = Math.abs(d.dot(u)); if (k > bv) { bv = k; ax = u; } }
+  return a.clone().addScaledVector(ax, d.dot(ax));
+}
+// Elementos de la cota en curso
+const cur = { dot: mkDot(), dotA: mkDot(), under: mkLine(mUnder, 31), line: mkLine(mPre, 32), label: mkLabel(true) };
+cur.dot.visible = cur.dotA.visible = cur.under.visible = cur.line.visible = false;
+const mBar = document.getElementById('measure'), mVal = document.getElementById('mVal'), mDet = document.getElementById('mDet');
+const bMeas = document.getElementById('bMeas'), xhair = document.getElementById('xhair'), mOrthoB = document.getElementById('mOrtho');
+function readout(a, b) {
+  if (!a || !b) { mVal.textContent = '—'; return; }
+  const d = b.clone().sub(a);
+  mVal.textContent = fmtM(d.length());
+  mDet.textContent = `Planta ${fmtM(Math.hypot(d.x, d.z))} · Altura ${fmtM(Math.abs(d.y))}`;
+}
+function hint() {
+  const walk = mode === 'walk';
+  if (!meas.a) mDet.textContent = walk ? 'Apunta con la mira y haz clic en el primer punto' : 'Pulsa el primer punto';
+  else if (!meas.hover) mDet.textContent = walk ? 'Apunta y haz clic en el segundo punto' : 'Pulsa el segundo punto';
+}
+function setMeasure(on) {
+  meas.on = on; meas.a = null; meas.hover = null;
+  bMeas.classList.toggle('on', on); document.getElementById('mMeas').classList.toggle('on', on); mBar.style.display = on ? 'flex' : 'none';
+  cv.style.cursor = on && mode === 'orbit' ? 'crosshair' : '';
+  cur.dot.visible = cur.dotA.visible = cur.under.visible = cur.line.visible = false; cur.label.style.display = 'none';
+  const last = meas.list[meas.list.length - 1]; if (on && last) readout(last.a, last.b); else mVal.textContent = '—';
+  if (on) hint(); invalidate();
+}
+function addMeasure(a, b) {
+  const m = { a, b, under: mkLine(mUnder, 31), line: mkLine(mOver, 32), da: mkDot(), db: mkDot(), label: mkLabel(false) };
+  setLine(m.under, a, b); setLine(m.line, a, b); m.da.position.copy(a); m.db.position.copy(b);
+  m.label.textContent = fmtM(a.distanceTo(b));
+  m.label.onclick = () => removeMeasure(m);
+  meas.list.push(m); readout(a, b);
+}
+function removeMeasure(m) {
+  const i = meas.list.indexOf(m); if (i < 0) return;
+  meas.list.splice(i, 1);
+  [m.under, m.line, m.da, m.db].forEach(o => { measGroup.remove(o); o.geometry && o.geometry !== dotGeo && o.geometry.dispose(); });
+  m.label.remove();
+  const last = meas.list[meas.list.length - 1]; if (last) readout(last.a, last.b); else { mVal.textContent = '—'; if (meas.on) hint(); }
+  invalidate();
+}
+function measClick(ndc, sx, sy, touch) {
+  let p = pickAt(ndc); if (!p) return;
+  if (!(meas.ortho || meas.shift) || !meas.a) p = snapPoint(p, sx, sy, touch)[0];
+  if (!meas.a) { meas.a = p; cur.dotA.position.copy(p); cur.dotA.visible = true; meas.hover = null; hint(); invalidate(); return; }
+  const b = constrain(meas.a, p);
+  if (b.distanceTo(meas.a) < 0.005) return;
+  addMeasure(meas.a, b); meas.a = null; meas.hover = null;
+  cur.dotA.visible = cur.under.visible = cur.line.visible = false; cur.label.style.display = 'none'; invalidate();
+}
+function measHover(ndc, sx, sy, touch) {
+  let p = pickAt(ndc), snapped = false;
+  if (p && (!meas.a || !(meas.ortho || meas.shift))) [p, snapped] = snapPoint(p, sx, sy, touch);
+  if (p && meas.a) p = constrain(meas.a, p);
+  meas.hover = p; meas.snapped = snapped;
+  cur.dot.visible = !!p && !touch; if (p) cur.dot.position.copy(p);
+  cur.dot.userData.core.material = snapped ? dotSnap : dotCol;
+  const show = !!(p && meas.a);
+  cur.under.visible = cur.line.visible = show;
+  if (show) { setLine(cur.under, meas.a, p); setLine(cur.line, meas.a, p); readout(meas.a, p); }
+  else if (meas.a) hint();
+  invalidate();
+}
+// Pulsación corta = punto; arrastre = girar la vista (los controles orbitales siguen activos)
+let mDown = null; const activePtr = new Set();
+cv.addEventListener('pointerdown', e => {
+  activePtr.add(e.pointerId);
+  mDown = (meas.on && activePtr.size === 1 && e.button === 0) ? { x: e.clientX, y: e.clientY, t: performance.now(), locked: document.pointerLockElement === cv } : null;
+});
+addEventListener('pointerup', e => {
+  activePtr.delete(e.pointerId);
+  if (!meas.on || !mDown || e.target !== cv || mode === 'tour') { mDown = null; return; }
+  const d = mDown; mDown = null;
+  if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 700) return;
+  const touch = e.pointerType !== 'mouse';
+  if (mode === 'walk' && !touch) { if (d.locked && document.pointerLockElement === cv) measClick(new THREE.Vector2(0, 0), vw() / 2, vhh() / 2, false); return; }
+  measClick(new THREE.Vector2(e.clientX / vw() * 2 - 1, -(e.clientY / vhh()) * 2 + 1), e.clientX, e.clientY, touch);
+});
+addEventListener('pointercancel', e => { activePtr.delete(e.pointerId); mDown = null; });
+cv.addEventListener('pointermove', e => {
+  if (!meas.on || mode !== 'orbit' || e.pointerType !== 'mouse') return;
+  meas.pending = [e.clientX, e.clientY]; invalidate();
+});
+cv.addEventListener('pointerleave', () => { if (meas.on && mode === 'orbit') { cur.dot.visible = false; invalidate(); } });
+bMeas.onclick = () => setMeasure(!meas.on);
+document.getElementById('mEnd').onclick = () => setMeasure(false);
+document.getElementById('mClear').onclick = () => { [...meas.list].forEach(removeMeasure); meas.a = null; cur.dotA.visible = cur.under.visible = cur.line.visible = false; hint(); invalidate(); };
+document.getElementById('mUndo').onclick = () => {
+  if (meas.a) { meas.a = null; cur.dotA.visible = cur.under.visible = cur.line.visible = false; hint(); invalidate(); }
+  else if (meas.list.length) removeMeasure(meas.list[meas.list.length - 1]);
+};
+mOrthoB.onclick = () => { meas.ortho = !meas.ortho; mOrthoB.classList.toggle('on', meas.ortho); if (meas.lastPx) meas.pending = meas.lastPx; invalidate(); };
+addEventListener('keydown', e => {
+  if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code === 'KeyM' && mode !== 'tour') { setMeasure(!meas.on); return; }
+  if (!meas.on) return;
+  if (e.key === 'Shift' && !meas.shift) { meas.shift = true; if (meas.lastPx) meas.pending = meas.lastPx; invalidate(); }
+  if (e.code === 'Escape' && mode === 'orbit') { if (meas.a) document.getElementById('mUndo').onclick(); else setMeasure(false); }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); document.getElementById('mUndo').onclick(); }
+});
+addEventListener('keyup', e => { if (e.key === 'Shift' && meas.shift) { meas.shift = false; if (meas.lastPx) meas.pending = meas.lastPx; invalidate(); } });
+// Actualización por fotograma: punto bajo el cursor (o la mira), tamaño constante de los puntos y posición de las etiquetas
+const _mid = new THREE.Vector3();
+function placeLabel(el, a, b) {
+  _mid.copy(a).add(b).multiplyScalar(0.5); const s = toPx(_mid);
+  if (!s || s[0] < -50 || s[1] < -50 || s[0] > vw() + 50 || s[1] > vhh() + 50) { el.style.display = 'none'; return; }
+  el.style.display = 'block'; el.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -50%)`;
+}
+function updateMeasure() {
+  const walk = mode === 'walk';
+  const touchWalk = walk && lastPtr !== 'mouse';
+  xhair.style.display = meas.on && walk && !touchWalk ? 'block' : 'none';
+  mBar.classList.toggle('imm', mode !== 'orbit');
+  if (meas.on && mode === 'orbit' && meas.pending) { const [x, y] = meas.pending; meas.lastPx = meas.pending; meas.pending = null; measHover(new THREE.Vector2(x / vw() * 2 - 1, -(y / vhh()) * 2 + 1), x, y, false); }
+  else if (meas.on && walk && !touchWalk) measHover(new THREE.Vector2(0, 0), vw() / 2, vhh() / 2, false);
+  else if (meas.on && touchWalk) cur.dot.visible = false;
+  else if (meas.on && mode === 'tour') cur.dot.visible = false;
+  cv.style.cursor = meas.on && mode === 'orbit' ? 'crosshair' : '';
+  const pxW = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / vhh();   // metros por píxel a 1 m de distancia
+  measGroup.children.forEach(o => { if (o.isGroup) o.scale.setScalar(Math.max(0.004, camera.position.distanceTo(o.position) * pxW * 5.5)); });
+  meas.list.forEach(m => placeLabel(m.label, m.a, m.b));
+  if (meas.on && meas.a && meas.hover && meas.hover.distanceTo(meas.a) > 0.005) { cur.label.textContent = fmtM(meas.a.distanceTo(meas.hover)); placeLabel(cur.label, meas.a, meas.hover); }
+  else cur.label.style.display = 'none';
+}
+
+addEventListener('resize', () => { renderer.setSize(vw(), vhh()); if (mode === 'orbit') applyOffset(); else { camera.aspect = vw() / vhh(); camera.fov = fitFov(immFov); camera.updateProjectionMatrix(); invalidate(); } });
+// Barra inferior y panel como hoja deslizante en el móvil
+const mMore = document.getElementById('mMore');
+function showSheet(on) { panel.style.display = on ? 'block' : 'none'; mMore.classList.toggle('on', on); if (!isMob()) tgl.style.display = on ? 'none' : 'block'; applyOffset(); }
+const closeSheetOnMob = fn => () => { if (isMob()) showSheet(false); fn(); };
+document.getElementById('mTop').onclick = () => { showSheet(false); setView('top', 1600); };
+document.getElementById('mIso').onclick = () => { showSheet(false); setView('iso', 1600); };
+document.getElementById('mWalk').onclick = () => { showSheet(false); startWalk(); };
+document.getElementById('mTour').onclick = () => { showSheet(false); startTour(); };
+document.getElementById('mMeas').onclick = () => { showSheet(false); setMeasure(!meas.on); };
+mMore.onclick = () => showSheet(panel.style.display === 'none');
+document.getElementById('pClose').onclick = () => showSheet(false);
+['vTop', 'vIso', 'vInt', 'bWalk', 'bTour', 'bMeas'].forEach(id => { const b = document.getElementById(id), f = b.onclick; b.onclick = closeSheetOnMob(f); });
+function layoutMode() {
+  if (mode !== 'orbit') return;
+  if (isMob()) { panel.style.display = 'none'; tgl.style.display = 'none'; mMore.classList.remove('on'); }
+  else { panel.style.display = 'block'; tgl.style.display = 'none'; }
+  applyOffset();
+}
+MOBQ.addEventListener('change', () => { layoutMode(); if (mode === 'orbit' && !tween) setView(camera.position.y > 3 ? 'iso' : 'interior'); });
+if (isMob()) layoutMode();
 
 // ---------- Bucle: render bajo demanda + resolución adaptativa para sostener 60 FPS ----------
 const fpsEl = document.getElementById('fps');
@@ -1487,6 +1842,7 @@ renderer.setAnimationLoop(safeLoop(now => {
   const showLab = camera.position.y > 3.2;
   groups.labels.visible = document.getElementById('cLab').checked && showLab;
   commonSprites.forEach(s => s.visible = showLab);
+  updateMeasure();
   renderer.render(scene, camera); needs--;
   const fdt = now - last;
   if (fdt < 100) { acc += fdt; nfr++; if (nfr >= 45) { const fps = 1000 / (acc / nfr); fpsEl.textContent = `${Math.round(fps)} FPS · resolución ${pixelRatio.toFixed(2)}×`; adapt(fps); acc = 0; nfr = 0; } }
