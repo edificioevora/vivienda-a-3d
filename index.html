@@ -61,6 +61,8 @@
   .mlab { position:fixed; left:0; top:0; transform:translate(-50%,-50%); background:#c2410c; color:#fff; font-size:13px; font-weight:700;
           padding:3px 8px; border-radius:6px; white-space:nowrap; z-index:4; box-shadow:0 1px 4px rgba(0,0,0,0.3); font-variant-numeric:tabular-nums;
           cursor:pointer; user-select:none; border:1.5px solid #fff; }
+  .clab { position:fixed; left:0; top:0; font-size:11.5px; font-weight:600; color:#3d3125; background:rgba(255,255,255,0.9); padding:1px 5px; border-radius:4px;
+          white-space:nowrap; pointer-events:none; z-index:3; font-variant-numeric:tabular-nums; display:none; box-shadow:0 0 0 1px rgba(61,49,37,0.15); }
   .mlab.pre { background:rgba(194,65,12,0.82); pointer-events:none; }
   .mlab:hover:not(.pre) { background:#9a3412; }
   button { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
@@ -105,6 +107,7 @@
     #capBar { width:170px; }
     #lockHint { font-size:13px; text-align:center; }
     .mlab { font-size:12px; }
+    .clab { font-size:10.5px; padding:0 4px; }
   }
   #xhair { position:fixed; left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; display:none; pointer-events:none; z-index:4; }
   #xhair:before, #xhair:after { content:''; position:absolute; background:#fff; box-shadow:0 0 2px rgba(0,0,0,0.8); }
@@ -155,6 +158,7 @@
   </div>
   <label class="tg"><input type="checkbox" id="cFurn" checked> Mobiliario</label>
   <label class="tg"><input type="checkbox" id="cLab" checked> Rótulos de estancias</label>
+  <label class="tg"><input type="checkbox" id="cDim"> Cotas de estancias (dimensiones libres)</label>
   <label class="tg"><input type="checkbox" id="cCom" checked> Zona común (rellano, escalera, ascensor)</label>
   <label class="tg"><input type="checkbox" id="cZon"> Zonas libres de puertas y ventanas</label>
   <label class="tg"><input type="checkbox" id="cLights"> Noche: lámparas de luz cálida encendidas</label>
@@ -166,6 +170,7 @@
     <b>Ratón:</b> botón izquierdo para girar · rueda para acercar/alejar · botón derecho para desplazar.<br>
     <b>Estilos:</b> botones superiores (o teclas 1, 2, 3); cambian acabados, formas, mobiliario e iluminación con una transición de 1,8 s, sin alterar la distribución ni las holguras.<br>
     <b>Recorrer:</b> flechas para avanzar, retroceder y desplazarse a los lados (Mayús para ir más rápido), ratón para mirar; las paredes, ventanas y muebles no se atraviesan. <b>Visita guiada:</b> 30 s por todas las estancias. Esc para salir.<br>
+    <b>Cotas:</b> dimensiones libres de cada estancia entre paramentos acabados, a la altura del plano de corte (2,60 m); se ven desde la planta y la axonométrica. En estancias en L se dan las dos dimensiones principales.<br>
     <b>Medir:</b> botón «Medir» o tecla M; pulsa dos puntos sobre suelo, paredes o muebles. El cursor se ajusta a las esquinas de los muros y a los extremos de otras cotas; «Ortogonal» (o Mayús) fuerza la medida en la dirección de los muros o en vertical. En «Recorrer» se mide con la mira central. Pulsa una cota para borrarla; Esc cancela el punto en curso.<br>
     Puertas interiores y balconeras: hueco de 2,10 m de altura con dintel hasta 2,60 m. Superficie útil del modelo calculada a partir de la geometría (descontados pilares y tabique del salón).<br>
     <b>Circulación:</b> separación mínima de 0,90 m entre conjuntos de mobiliario distintos (cama + mesillas, mesa + sillas, sofá + mesa de centro, isla + taburetes y cocina se consideran conjuntos). Delante de cada puerta y ventana se reserva una franja libre de 0,90 m o el barrido de la hoja, si es mayor. Los muebles colgados a partir de 1,40 m (baldas, armarios altos de cocina) no ocupan suelo.
@@ -181,6 +186,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 // Tamaño de la ventana protegido: algunos visores abren la página con 0 px de ancho o alto durante un instante
 const vw = () => Math.max(1, window['inner' + 'Width'] || document.documentElement.clientWidth || 1);
@@ -1561,6 +1568,89 @@ document.querySelectorAll('#styles button').forEach(b => b.onclick = () => setSt
 addEventListener('keydown', e => { if (mode === 'orbit' && ['1', '2', '3'].includes(e.key)) setStyle(['nordic', 'japandi', 'contemp'][+e.key - 1]); });
 
 
+// ---------- Cotas fijas de estancias ----------
+// Dimensión libre entre paramentos en las dos direcciones principales, calculada sobre el polígono de cada estancia (descontando pilares).
+// Se toman varias secciones paralelas y se agrupan las luces iguales; en estancias en L aparece una segunda cota si difiere más de 0,60 m.
+const DIM_Y = H + 0.015, TICK = 0.11;
+function spansOnLine(poly, holes, axis, c) {          // axis 0: recta z = c (luces en x); axis 1: recta x = c (luces en z)
+  const cuts = (pg) => { const xs = []; for (let i = 0, j = pg.length - 1; i < pg.length; j = i++) {
+      const a = pg[j], b = pg[i], u = axis ? 0 : 1, v = axis ? 1 : 0;
+      if ((a[u] > c) !== (b[u] > c)) xs.push(a[v] + (c - a[u]) / (b[u] - a[u]) * (b[v] - a[v])); }
+    return xs.sort((p, q) => p - q); };
+  const pairs = xs => { const r = []; for (let i = 0; i + 1 < xs.length; i += 2) r.push([xs[i], xs[i + 1]]); return r; };
+  let iv = pairs(cuts(poly));
+  holes.forEach(h => pairs(cuts(h)).forEach(([h0, h1]) => {
+    iv = iv.flatMap(([s0, s1]) => (h1 <= s0 || h0 >= s1) ? [[s0, s1]] : [[s0, h0], [h1, s1]].filter(([p, q]) => q - p > 0.02)); }));
+  return iv;
+}
+const DIMS = [];
+ROOMS.forEach(r => {
+  const poly = r.p.map(q => P(...q)), holes = (r.minus || []).map(q => q.map(w => P(...w))), [lx, lz] = P(...r.lab);
+  const xs = poly.map(q => q[0]), zs = poly.map(q => q[1]);
+  const bb = [[Math.min(...xs), Math.max(...xs)], [Math.min(...zs), Math.max(...zs)]];
+  for (const axis of [0, 1]) {
+    const [c0, c1] = bb[1 - axis], lc = axis ? lx : lz, cand = [];
+    for (let f = 0.14; f <= 0.861; f += 0.06) {
+      const c = c0 + (c1 - c0) * f;
+      spansOnLine(poly, holes, axis, c).forEach(([a, b]) => { if (b - a > 0.6) cand.push({ c, a, b, L: b - a }); });
+    }
+    const clusters = [];                                  // agrupación por longitud (tolerancia 0,15 m)
+    cand.sort((p, q) => p.L - q.L).forEach(k => { const g = clusters.find(g => Math.abs(g[0].L - k.L) < 0.15); g ? g.push(k) : clusters.push([k]); });
+    clusters.sort((g, h) => h.length - g.length || h[0].L - g[0].L);
+    const pick = [];
+    for (const g of clusters) {
+      if (pick.length === 0 || (pick.length === 1 && g.length >= 2 && Math.abs(g[0].L - pick[0].L) > 0.6)) {
+        // en el grupo, la sección más alejada del rótulo de la estancia (para no taparlo) y distinta de la ya elegida
+        const best = g.slice().sort((p, q) => Math.abs(q.c - lc) - Math.abs(p.c - lc))[0];
+        if (!pick.length || Math.abs(best.c - pick[0].c) > 0.5) pick.push(best);
+      }
+      if (pick.length === 2) break;
+    }
+    pick.forEach(k => {
+      const A = axis ? new THREE.Vector3(k.c, DIM_Y, k.a) : new THREE.Vector3(k.a, DIM_Y, k.c);
+      const B = axis ? new THREE.Vector3(k.c, DIM_Y, k.b) : new THREE.Vector3(k.b, DIM_Y, k.c);
+      DIMS.push({ room: r.n, a: A, b: B, L: k.L });
+    });
+  }
+});
+const dimGroup = new THREE.Group(); dimGroup.visible = false; scene.add(dimGroup);
+{
+  const pos = [], d = new THREE.Vector3(), t = new THREE.Vector3();
+  DIMS.forEach(m => {
+    pos.push(m.a.x, m.a.y, m.a.z, m.b.x, m.b.y, m.b.z);
+    d.subVectors(m.b, m.a).normalize(); t.set(d.x - d.z, 0, d.z + d.x).normalize().multiplyScalar(TICK);   // trazo oblicuo a 45°
+    for (const e of [m.a, m.b]) pos.push(e.x - t.x, e.y, e.z - t.z, e.x + t.x, e.y, e.z + t.z);
+  });
+  const g = new LineSegmentsGeometry(); g.setPositions(pos);
+  const ls = new LineSegments2(g, new LineMaterial({ color: 0x3d3125, linewidth: 1.6, toneMapped: false }));
+  ls.frustumCulled = false; ls.renderOrder = 12; dimGroup.add(ls);
+  DIMS.forEach(m => { m.el = document.createElement('div'); m.el.className = 'clab'; m.el.textContent = m.L.toFixed(2).replace('.', ',') + ' m'; document.body.appendChild(m.el); });
+}
+const cDim = document.getElementById('cDim');
+cDim.onchange = () => invalidate();
+const _da = new THREE.Vector3(), _db = new THREE.Vector3();
+const DIMS_BY_L = DIMS.slice().sort((p, q) => q.L - p.L);     // prioridad de rotulado: cotas mayores primero
+function updateDims() {
+  const show = cDim.checked && mode === 'orbit' && camera.position.y > H + 0.6;
+  dimGroup.visible = show;
+  const boxes = [];
+  DIMS_BY_L.forEach(m => {
+    if (!show) { m.el.style.display = 'none'; return; }
+    _da.copy(m.a).project(camera); _db.copy(m.b).project(camera);
+    if (_da.z > 1 || _db.z > 1) { m.el.style.display = 'none'; return; }
+    const ax = (_da.x + 1) / 2 * vw(), ay = (1 - _da.y) / 2 * vhh(), bx = (_db.x + 1) / 2 * vw(), by = (1 - _db.y) / 2 * vhh();
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 46) { m.el.style.display = 'none'; return; }          // cota demasiado corta en pantalla para rotularla
+    let ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+    if (!m.w) { m.el.style.display = 'block'; m.w = m.el.offsetWidth; m.h = m.el.offsetHeight; }
+    const cx = (ax + bx) / 2, cy = (ay + by) / 2, vert = Math.abs(ang) > 45, hw = (vert ? m.h : m.w) / 2 + 2, hh = (vert ? m.w : m.h) / 2 + 2;
+    if (boxes.some(q => Math.abs(q[0] - cx) < q[2] + hw && Math.abs(q[1] - cy) < q[3] + hh)) { m.el.style.display = 'none'; return; }   // evita rótulos solapados
+    boxes.push([cx, cy, hw, hh]);
+    m.el.style.display = 'block';
+    m.el.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%) rotate(${ang.toFixed(1)}deg)`;
+  });
+}
+
 // ---------- Herramienta de medición ----------
 // Dos pulsaciones sobre cualquier superficie visible (suelo, muros, carpinterías, mobiliario). Ajuste a esquinas de muros y a extremos de cotas
 // existentes; modo ortogonal según las direcciones principales de los muros del plano o la vertical.
@@ -1842,7 +1932,7 @@ renderer.setAnimationLoop(safeLoop(now => {
   const showLab = camera.position.y > 3.2;
   groups.labels.visible = document.getElementById('cLab').checked && showLab;
   commonSprites.forEach(s => s.visible = showLab);
-  updateMeasure();
+  updateMeasure(); updateDims();
   renderer.render(scene, camera); needs--;
   const fdt = now - last;
   if (fdt < 100) { acc += fdt; nfr++; if (nfr >= 45) { const fps = 1000 / (acc / nfr); fpsEl.textContent = `${Math.round(fps)} FPS · resolución ${pixelRatio.toFixed(2)}×`; adapt(fps); acc = 0; nfr = 0; } }
